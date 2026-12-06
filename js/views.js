@@ -50,6 +50,7 @@ export function home(ui) {
   const d = daysTo(s.profile.examDate);
   const onboarded = !!(name || s.profile.year);
   const nextDue = s.cards.filter(c => (c.due || 0) > Date.now()).sort((a, b) => a.due - b.due)[0];
+  const weakCards = s.cards.filter(c => (c.lapses || 0) > 0 || (c.ease || 2.5) < 2.2).slice(0, 6);
 
   return `
   <header class="hero">
@@ -102,6 +103,12 @@ export function home(ui) {
     ${weak.length ? `<div class="row wrap" style="margin-top:10px">${weak.map(w => `<span class="chip rose">ضعف: ${esc(w)}</span>`).join('')}</div>` : ''}
     <button class="btn ghost sm" style="margin-top:12px" data-act="goto" data-route="twin">افتح الذاكرة</button>
   </div>
+
+  ${weakCards.length ? `<div class="card">
+    <h3>محتاج تركيز</h3>
+    <p class="small">بطاقات غلطت فيها أو جاوبتها بصعوبة. دي اللي تستاهل جلسة لوحدها.</p>
+    <div class="row wrap" style="margin-top:10px">${weakCards.map(c => `<button class="chip rose" data-act="drill" data-id="${c.id}">${esc((c.a || '').slice(0, 18))}</button>`).join('')}</div>
+  </div>` : ''}
 
   <div class="card">
     <div class="between"><h3 style="margin:0">الجيم</h3><span class="chip ghost">التوأم بيتمرن معاك</span></div>
@@ -275,9 +282,10 @@ export function cardsView(ui) {
       <button class="btn primary wide" data-act="goto" data-route="study">موضوع جديد</button>`;
   }
   const pct = Math.round((r.i / Math.max(1, r.queue.length)) * 100);
+  const typeLabel = { def: 'تعريف', cloze: 'مصطلح', why: 'سبب ونتيجة' };
   return `
   <header class="hero">
-    <div class="kicker">${esc(c.topic || 'مراجعة')}</div>
+    <div class="kicker">${esc(c.topic || 'مراجعة')}${c.type ? ' · ' + (typeLabel[c.type] || '') : ''}</div>
     <h1>${r.i + 1} من ${r.queue.length}</h1>
   </header>
   <div class="bar" style="margin-bottom:14px"><i style="width:${pct}%"></i></div>

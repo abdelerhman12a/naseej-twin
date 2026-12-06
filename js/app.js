@@ -222,6 +222,13 @@ async function act(el, e) {
       render();
       break;
     }
+    case 'drill': {
+      const c = store.data.cards.find(x => x.id === el.dataset.id);
+      if (!c) return;
+      ui.review = { queue: [c], i: 0, flipped: false, done: 0, right: 0, start: Date.now(), finished: false };
+      route('cards');
+      break;
+    }
     case 'sample': {
       ui.pack = SAMPLE.pack;
       ui.packTopic = SAMPLE.topic;

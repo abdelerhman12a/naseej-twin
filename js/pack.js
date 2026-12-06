@@ -74,8 +74,12 @@ export function buildPack(topic, sources) {
 
   const points = [];
   const seenSig = new Set();
-  for (const x of ranked) {
+  const topScore = ranked.length ? ranked[0].score : 0;
+  const floor = topScore * 0.38;
+  const bySubstance = [...ranked].sort((a, b) => (tierOf(b.src) - tierOf(a.src)) || (b.score - a.score));
+  for (const x of bySubstance) {
     if (points.length >= 7) break;
+    if (points.length >= 3 && x.score < floor) break;
     const sig = terms(x.txt).slice(0, 6).join(' ');
     if (seenSig.has(sig)) continue;
     seenSig.add(sig);
@@ -87,7 +91,7 @@ export function buildPack(topic, sources) {
   const wiki = usable.find(s => s.type === 'wiki');
   if (wiki) {
     const first = sentences(wiki.text)[0] || wiki.text;
-    if (first.length > 50) cards.push({ q: `إيه أهم تعريف لـ «${topic.trim()}»؟`, a: trim(first, 320) });
+    if (first.length > 50) cards.push({ q: `إيه أهم تعريف لـ «${topic.trim()}»؟`, a: trim(first, 320), type: 'def' });
   }
   const tf = new Map();
   for (const x of ranked.slice(0, 14)) for (const t of new Set(terms(x.txt))) tf.set(t, (tf.get(t) || 0) + 1);
@@ -107,10 +111,24 @@ export function buildPack(topic, sources) {
       const re = new RegExp(`(^|[^\\p{L}])(${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})(?=$|[^\\p{L}])`, 'iu');
       if (re.test(x.txt)) {
         usedTerms.add(t);
-        cards.push({ q: trim(x.txt.replace(re, (m, p1) => `${p1}______`), 320), a: t });
+        cards.push({ q: trim(x.txt.replace(re, (m, p1) => `${p1}______`), 320), a: t, type: 'cloze' });
         break;
       }
     }
+  }
+
+  // بطاقات «ليه/إيه اللي بيحصل» — بتختبر الربط السببي مش استرجاع كلمة
+  const CAUSE = /(because|due to|results in|leads to|causes|triggered by|mediated by|يسبب|بيسبب|نتيجة ل|بسبب|يؤدي إلى|بيؤدي)/i;
+  let whyCount = 0;
+  for (const x of ranked) {
+    if (whyCount >= 3 || cards.length >= 12) break;
+    if (!CAUSE.test(x.txt)) continue;
+    const words = x.txt.split(' ');
+    if (words.length < 12) continue;
+    const head = words.slice(0, Math.min(14, words.length)).join(' ');
+    if (cards.some(c => c.a === head)) continue;
+    cards.push({ q: `كمّل: ${trim(head, 180)} …`, a: trim(x.txt, 300), type: 'why' });
+    whyCount++;
   }
 
   const quiz = [];
