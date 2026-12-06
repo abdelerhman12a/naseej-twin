@@ -174,7 +174,7 @@ export async function gather(topic, opts = {}) {
   const en = toEnglishQuery(topic);
   const arabic = hasArabic(topic);
   const status = [];
-  const cacheKey = `${(en || topic).toLowerCase()}|${depth}`;
+  const cacheKey = `${(en || topic).toLowerCase()}|${depth}|r2`;
   const cached = cacheGet(cacheKey);
   if (cached) {
     onSource({ name: 'كاش', n: cached.items.length });
