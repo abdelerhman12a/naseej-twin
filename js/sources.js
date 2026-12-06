@@ -164,10 +164,13 @@ export function rank(items, topic) {
     if (it.open) it.why.push('مفتوح الوصول');
     if (!it.why.length) it.why.push('مصدر مساعد');
   });
-  // لو فيه مصادر قريبة فعلاً، شيل البعيد خالص
-  const strong = items.filter(x => x.rel >= 0.2);
-  const pool = strong.length >= 3 ? strong : items;
-  return pool.sort((a, b) => b.score - a.score);
+  // الفلتر الأهم: مصدر عنوانه مالوش علاقة بالموضوع مايدخلش، حتى لو مشهور
+  const qset = new Set(q);
+  const titleHits = (it) => terms(it.title || '').filter(t => qset.has(t)).length;
+  const onTopic = items.filter(it => it.type === 'notes' || it.type === 'wiki' || titleHits(it) > 0);
+  const pool = onTopic.length >= 4 ? onTopic : items.filter(x => x.rel >= 0.2);
+  const finalPool = pool.length ? pool : items;
+  return finalPool.sort((a, b) => b.score - a.score);
 }
 
 export async function gather(topic, opts = {}) {
@@ -176,7 +179,7 @@ export async function gather(topic, opts = {}) {
   const en = toEnglishQuery(topic);
   const arabic = hasArabic(topic);
   const status = [];
-  const cacheKey = `${(en || topic).toLowerCase()}|${depth}|r3`;
+  const cacheKey = `${(en || topic).toLowerCase()}|${depth}|r4`;
   const cached = cacheGet(cacheKey);
   if (cached) {
     onSource({ name: 'كاش', n: cached.items.length });

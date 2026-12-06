@@ -30,7 +30,7 @@ function scoreSentence(s, topicSet, idf) {
     if (seen.has(t)) continue;
     seen.add(t);
     const w = idf.get(t) || 0.4;
-    score += topicSet.has(t) ? w * 2.2 : w * 0.35;
+    score += topicSet.has(t) ? w * 2.9 : w * 0.28;
   }
   score = score / Math.sqrt(1 + toks.length / 14);
   if (/\b(is|are|means|causes|results in|leads to)\b|يسبب|يعني|بيسبب|نتيجة/i.test(s)) score *= 1.12;
@@ -63,7 +63,7 @@ export function buildPack(topic, sources) {
     usedSrc.add(x.si);
   }
   briefPick.sort((a, b) => a.si - b.si || a.oi - b.oi);
-  const brief = briefPick.map(x => x.txt).join(' ');
+  const brief = briefPick.map(x => trim(x.txt, 210)).join(' ');
 
   const points = [];
   const seenSig = new Set();
@@ -72,7 +72,7 @@ export function buildPack(topic, sources) {
     const sig = terms(x.txt).slice(0, 6).join(' ');
     if (seenSig.has(sig)) continue;
     seenSig.add(sig);
-    points.push({ text: trim(x.txt, 260), from: x.src.title, url: x.src.url, site: x.src.site });
+    points.push({ text: trim(x.txt, 230), from: x.src.title, url: x.src.url, site: x.src.site });
   }
 
   // بطاقات: تعريف + حشو فراغات (بنفضّل المصطلح الطبي الإنجليزي)
