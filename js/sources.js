@@ -58,7 +58,8 @@ async function wikiSearch(lang, q, limit = 2) {
 const REVIEW_RE = /review|meta-analysis|systematic|guideline|consensus|statement/i;
 
 async function europepmc(q) {
-  const u = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(q)}&format=json&pageSize=10&resultType=core&sort=CITED%20desc&synonym=TRUE`;
+  const phrase = q.split(/\s+/).length <= 4 ? `"${q}"` : q;
+  const u = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(phrase)}&format=json&pageSize=12&resultType=core&synonym=TRUE`;
   const j = await jget(u, 14000);
   const list = (j && j.resultList && j.resultList.result) || [];
   return list.map(r => {
@@ -85,7 +86,7 @@ function unInvert(inv) {
 }
 
 async function openalex(q) {
-  const u = `https://api.openalex.org/works?search=${encodeURIComponent(q)}&per_page=10&sort=cited_by_count:desc`;
+  const u = `https://api.openalex.org/works?search=${encodeURIComponent(q)}&per_page=12`;
   const j = await jget(u, 14000);
   const list = (j && j.results) || [];
   return list.map(w => ({
@@ -134,9 +135,10 @@ export function rank(items, topic) {
       const idf = Math.log(1 + (N - n + 0.5) / (n + 0.5));
       sc += idf * (f * (k1 + 1)) / (f + k1 * (1 - b + b * d.len / avgdl));
     }
-    // مكافأة لو العنوان فيه المصطلح نفسه
+    // مكافأة لو العنوان فيه المصطلح نفسه، ومكافأة أكبر للعبارة كاملة
     const titleHit = q.filter(t => d.title.includes(t)).length;
     sc += titleHit * 0.9;
+    if (q.length > 1 && d.title.join(' ').includes(q.join(' '))) sc += 1.4;
     return sc;
   };
   const raw = docs.map(bm25);
@@ -174,7 +176,7 @@ export async function gather(topic, opts = {}) {
   const en = toEnglishQuery(topic);
   const arabic = hasArabic(topic);
   const status = [];
-  const cacheKey = `${(en || topic).toLowerCase()}|${depth}|r2`;
+  const cacheKey = `${(en || topic).toLowerCase()}|${depth}|r3`;
   const cached = cacheGet(cacheKey);
   if (cached) {
     onSource({ name: 'كاش', n: cached.items.length });
