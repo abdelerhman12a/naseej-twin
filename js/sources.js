@@ -58,7 +58,7 @@ async function wikiSearch(lang, q, limit = 2) {
 const REVIEW_RE = /review|meta-analysis|systematic|guideline|consensus|statement/i;
 
 async function europepmc(q) {
-  const phrase = q.split(/\s+/).length <= 4 ? `"${q}"` : q;
+  const phrase = q.split(/\s+/).length <= 4 ? `TITLE:"${q}"` : q;
   const u = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(phrase)}&format=json&pageSize=12&resultType=core&synonym=TRUE`;
   const j = await jget(u, 14000);
   const list = (j && j.resultList && j.resultList.result) || [];
@@ -179,7 +179,7 @@ export async function gather(topic, opts = {}) {
   const en = toEnglishQuery(topic);
   const arabic = hasArabic(topic);
   const status = [];
-  const cacheKey = `${(en || topic).toLowerCase()}|${depth}|r7`;
+  const cacheKey = `${(en || topic).toLowerCase()}|${depth}|r8`;
   const cached = cacheGet(cacheKey);
   if (cached) {
     onSource({ name: 'كاش', n: cached.items.length });
@@ -224,7 +224,7 @@ export async function gather(topic, opts = {}) {
   // المفهوم الأول: مدخل ويكيبيديا (عربي وإنجليزي) بيبدأ القائمة مهما كانت درجته،
   // عشان الحزمة تبدأ بشرح مش بأبحاث.
   const wikis = ['ar', 'en'].map(l => all.find(x => x.type === 'wiki' && x.lang === l)).filter(Boolean);
-  const merged = [...wikis, ...all.filter(x => !wikis.includes(x))].slice(0, cap);
+  const merged = [...wikis, ...all.filter(x => x.type !== 'wiki' && !wikis.includes(x))].slice(0, cap);
   const out = { items: merged, all: all.length, status, queryUsed: en || topic, arabicOnly: !en };
   if (out.items.length) cacheSet(cacheKey, { items: out.items, status: out.status, all: out.all });
   return out;
