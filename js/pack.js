@@ -42,8 +42,15 @@ function scoreSentence(s, topicSet, idf) {
 
 const trim = (s, n = 230) => (s.length <= n ? s : s.slice(0, n).replace(/[,،;]\s*\S*$/, '') + '…');
 
+const tierOf = (s) => (s.type === 'wiki' || s.type === 'notes') ? 0 : (s.kind === 'review' ? 1 : 2);
+
 export function buildPack(topic, sources) {
-  const usable = sources.filter(s => s.text && s.text.length > 60);
+  const usableAll = sources.filter(s => s.text && s.text.length > 60);
+  // الترتيب بيفرق: المفهوم (ويكيبيديا/ملاحظاتك) الأول، بعده المراجعات والأدلة،
+  // والأبحاث الأولية بتبقى «للتعمق» مش أساس الحزمة.
+  let usable = usableAll.filter(s => tierOf(s) <= 1);
+  if (usable.length < 2) usable = usableAll.slice(0, 4);
+  const extra = usableAll.filter(s => !usable.includes(s));
   const all = [];
   usable.forEach((s, si) => {
     sentences(s.text).forEach((txt, oi) => all.push({ txt, si, oi, src: s }));
@@ -62,7 +69,7 @@ export function buildPack(topic, sources) {
     briefPick.push(x);
     usedSrc.add(x.si);
   }
-  briefPick.sort((a, b) => a.si - b.si || a.oi - b.oi);
+  briefPick.sort((a, b) => (tierOf(a.src) - tierOf(b.src)) || a.si - b.si || a.oi - b.oi);
   const brief = briefPick.map(x => trim(x.txt, 210)).join(' ');
 
   const points = [];
@@ -118,6 +125,7 @@ export function buildPack(topic, sources) {
 
   return {
     brief, points, cards, quiz, mode: 'extractive',
+    extra: extra.map(s => ({ title: s.title, url: s.url, site: s.site, year: s.year })),
     stats: { sources: usable.length, sentences: all.length, cards: cards.length, quiz: quiz.length },
     builtAt: Date.now(),
   };

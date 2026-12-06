@@ -152,7 +152,7 @@ export function rank(items, topic) {
     const rec = Math.max(0, 1 - age / 16);
     const kind = it.type === 'wiki' ? 0.6 : it.type === 'notes' ? 1 : 0.7;
     const review = it.kind === 'review' ? 0.06 : 0;
-    it.score = 0.58 * rel + 0.16 * cit + 0.12 * rec + 0.14 * kind + review;
+    it.score = 0.58 * rel + 0.16 * cit + 0.12 * rec + 0.14 * kind + review + (it.type === 'wiki' ? 0.12 : 0);
     it.rel = rel;
     it.why = [];
     if (rel > 0.55) it.why.push('عن نفس الموضوع');
@@ -179,7 +179,7 @@ export async function gather(topic, opts = {}) {
   const en = toEnglishQuery(topic);
   const arabic = hasArabic(topic);
   const status = [];
-  const cacheKey = `${(en || topic).toLowerCase()}|${depth}|r4`;
+  const cacheKey = `${(en || topic).toLowerCase()}|${depth}|r7`;
   const cached = cacheGet(cacheKey);
   if (cached) {
     onSource({ name: 'كاش', n: cached.items.length });
@@ -210,6 +210,8 @@ export async function gather(topic, opts = {}) {
     }
   });
 
+  // شيل التصحيحات والمراجعات الإدارية — مش مادة مذاكرة
+  all = all.filter(x => !/^\s*(correction|erratum|retraction|retracted|editorial expression)/i.test(x.title || ''));
   const seen = new Set();
   all = all.filter(x => {
     const k = (x.url || x.title || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]/g, '').slice(0, 60);
@@ -219,7 +221,11 @@ export async function gather(topic, opts = {}) {
   });
   rank(all, topic + ' ' + en);
   const cap = depth === 'deep' ? 14 : 8;
-  const out = { items: all.slice(0, cap), all: all.length, status, queryUsed: en || topic, arabicOnly: !en };
+  // المفهوم الأول: مدخل ويكيبيديا (عربي وإنجليزي) بيبدأ القائمة مهما كانت درجته،
+  // عشان الحزمة تبدأ بشرح مش بأبحاث.
+  const wikis = ['ar', 'en'].map(l => all.find(x => x.type === 'wiki' && x.lang === l)).filter(Boolean);
+  const merged = [...wikis, ...all.filter(x => !wikis.includes(x))].slice(0, cap);
+  const out = { items: merged, all: all.length, status, queryUsed: en || topic, arabicOnly: !en };
   if (out.items.length) cacheSet(cacheKey, { items: out.items, status: out.status, all: out.all });
   return out;
 }
