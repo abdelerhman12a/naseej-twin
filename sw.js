@@ -1,5 +1,5 @@
-const C = 'naseej-v3';
-const ASSETS = ['./', './index.html', './app.css', './manifest.webmanifest', './js/app.js', './js/store.js', './js/sources.js', './js/pack.js', './js/twin.js', './js/srs.js', './js/gym.js', './js/views.js', './icons/icon.svg'];
+const C = 'naseej-v4';
+const ASSETS = ['./', './index.html', './app.css', './manifest.webmanifest', './js/app.js', './js/store.js', './js/sources.js', './js/pack.js', './js/twin.js', './js/srs.js', './js/gym.js', './js/views.js', './js/glossary.js', './js/ics.js', './js/sample.js', './icons/icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()).catch(() => {}));
 });

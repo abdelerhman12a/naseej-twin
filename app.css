@@ -6,6 +6,8 @@
   --shadow:0 10px 30px rgba(0,0,0,.35);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--mint);outline-offset:2px;border-radius:8px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--text)}
 body{
   font-family:"IBM Plex Sans Arabic","Noto Kufi Arabic","Segoe UI",Tahoma,system-ui,-apple-system,sans-serif;
@@ -57,7 +59,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .btn.amber{background:linear-gradient(135deg,var(--amber),#e2a94b);color:#1a1206;border-color:transparent}
 .btn.ghost{background:transparent}
 .btn.wide{width:100%}
-.btn.sm{min-height:38px;padding:0 12px;font-size:14px;border-radius:11px}
+.btn.sm{min-height:42px;padding:0 12px;font-size:14px;border-radius:11px}
 .btn[disabled]{opacity:.5;pointer-events:none}
 .btn.danger{color:var(--rose);border-color:#3a2530}
 
@@ -69,7 +71,7 @@ label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;font-wei
 .field+.field{margin-top:12px}
 
 /* chips */
-.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);font-size:13px;color:var(--text)}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 14px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);font-size:13px;color:var(--text)}
 .chip.mint{border-color:rgba(110,231,183,.35);color:var(--mint);background:rgba(110,231,183,.08)}
 .chip.amber{border-color:rgba(245,194,107,.35);color:var(--amber);background:rgba(245,194,107,.08)}
 .chip.rose{border-color:rgba(247,140,160,.35);color:var(--rose);background:rgba(247,140,160,.08)}

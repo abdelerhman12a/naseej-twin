@@ -4,6 +4,8 @@ import { buildPack } from './pack.js';
 import * as twin from './twin.js';
 import { review } from './srs.js';
 import { PLANS, PUSH_LINES } from './gym.js';
+import { buildICS } from './ics.js';
+import { SAMPLE } from './sample.js';
 import { home, study, packView, cardsView, gymView, twinView, aboutView, esc } from './views.js';
 
 const TABS = [
@@ -67,6 +69,9 @@ async function doGather() {
     const res = await gather(ui.study.topic, { depth: ui.study.depth });
     ui.study.items = res.items;
     ui.study.status = res.status;
+    ui.study.queryUsed = res.queryUsed || '';
+    ui.study.arabicOnly = !!res.arabicOnly;
+    ui.study.cached = !!res.cached;
     if (!res.items.length) ui.study.err = 'مفيش مصادر رجعت. جرّب كلمات إنجليزي أو موضوع أعم.';
   } catch (e) {
     ui.study.err = 'حصلت مشكلة في الشبكة. جرّب تاني.';
@@ -204,6 +209,39 @@ async function act(el, e) {
       render();
       break;
     }
+    case 'sample': {
+      ui.pack = SAMPLE.pack;
+      ui.packTopic = SAMPLE.topic;
+      ui.study.items = SAMPLE.sources.map(x => ({ ...x, text: '' }));
+      ui.study.topic = SAMPLE.topic;
+      ui.quiz = { answers: {} };
+      route('pack');
+      break;
+    }
+    case 'ics': {
+      const ics = buildICS(store.data.cards, store.data.profile, 14);
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'naseej-plan.ics';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast('افتح الملف وسيبه يضيف للتقويم');
+      break;
+    }
+    case 'clear-key': {
+      store.data.twin.apiKey = '';
+      store.save();
+      toast('المفتاح اتمسح من الجهاز');
+      render();
+      break;
+    }
+    case 'dismiss-ios': {
+      store.data.flags = { ...(store.data.flags || {}), iosHint: true };
+      store.save();
+      render();
+      break;
+    }
     case 'gym-plan': ui.gym = { plan: el.dataset.plan, i: 0 }; route('gym'); break;
     case 'gym-done': {
       ui.gym.i++;
@@ -256,7 +294,7 @@ async function act(el, e) {
       toast('اتكتب في الذاكرة');
       break;
     }
-    case 'export': download(`naseej-memory-${store.dayKey()}.json`, store.exportJSON()); break;
+    case 'export': download(`naseej-memory-${store.dayKey()}.json`, store.exportJSON()); store.markExport(); render(); break;
     case 'import': { const f = document.getElementById('import-file'); if (f) f.click(); break; }
     case 'reset': {
       if (confirm('هتمسح كل الذاكرة والبطاقات من الجهاز. متأكد؟')) { store.reset(); route('home'); toast('اتمسح'); }
@@ -288,6 +326,9 @@ window.addEventListener('hashchange', () => {
   const r = (location.hash || '#/home').replace('#/', '') || 'home';
   if (r !== ui.route) { ui.route = r; render(); }
 });
+
+// اطلب من المتصفح إنه ميسمحش البيانات بسهولة (مش مضمون، بس بيساعد)
+store.persist();
 
 // تشغيل
 const start = (location.hash || '#/home').replace('#/', '') || 'home';

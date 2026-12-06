@@ -31,9 +31,31 @@ function read() {
 export const store = {
   data: read(),
   save() {
+    const trimOnce = () => {
+      this.data.sessions = (this.data.sessions || []).slice(0, 80);
+      this.data.memory = (this.data.memory || []).slice(0, 150);
+      this.data.topics = (this.data.topics || []).slice(0, 20);
+      this.data.cards = (this.data.cards || []).slice(-1500);
+    };
     try { localStorage.setItem(KEY, JSON.stringify(this.data)); }
-    catch (e) { console.warn('save failed', e); }
+    catch (e) {
+      trimOnce();
+      try { localStorage.setItem(KEY, JSON.stringify(this.data)); this.data.flags = { ...(this.data.flags || {}), quota: true }; }
+      catch (_) { console.warn('save failed: quota'); }
+    }
   },
+  async persist() {
+    try { if (navigator.storage && navigator.storage.persist) return await navigator.storage.persist(); } catch (_) {}
+    return false;
+  },
+  markExport() { this.data.lastExportAt = Date.now(); this.save(); },
+  needsBackup() {
+    const has = (this.data.cards || []).length > 0 || (this.data.memory || []).length > 0;
+    if (!has) return false;
+    const last = this.data.lastExportAt || this.data.createdAt || 0;
+    return Date.now() - last > 10 * 86400000;
+  },
+  isIOS() { return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); },
   dayKey(ts = Date.now()) {
     const d = new Date(ts);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -67,12 +89,12 @@ export const store = {
   },
   addMemory(text, kind = 'note') {
     this.data.memory.unshift({ id: uid(), ts: Date.now(), kind, text });
-    this.data.memory = this.data.memory.slice(0, 400);
+    this.data.memory = this.data.memory.slice(0, 300);
     this.save();
   },
   addSession(kind, minutes, note = '') {
     this.data.sessions.unshift({ id: uid(), ts: Date.now(), kind, minutes, note });
-    this.data.sessions = this.data.sessions.slice(0, 300);
+    this.data.sessions = this.data.sessions.slice(0, 200);
     this.markDay();
     this.save();
   },
@@ -82,7 +104,8 @@ export const store = {
   addCards(cards, topic) {
     for (const c of cards) {
       if (this.data.cards.some(x => x.q === c.q)) continue;
-      this.data.cards.push({ id: uid(), topicId: topic.id, topic: topic.title, q: c.q, a: c.a, due: Date.now(), ease: 2.5, reps: 0, lapses: 0, last: 0 });
+      if (this.data.cards.length > 4000) this.data.cards = this.data.cards.slice(-3000);
+    this.data.cards.push({ id: uid(), topicId: topic.id, topic: topic.title, q: c.q, a: c.a, due: Date.now(), ease: 2.5, reps: 0, lapses: 0, last: 0 });
     }
     this.save();
   },

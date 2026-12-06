@@ -1,11 +1,36 @@
 // جمع المصادر من واجهات مجانية ومفتوحة — مفيش مفتاح ولا حساب ولا فلوس.
-const T = (ms = 14000) => AbortSignal.timeout(ms);
+import { toEnglishQuery, hasArabic } from './glossary.js';
+
+const T = (ms = 12000) => AbortSignal.timeout(ms);
+const CACHE = 'naseej.cache.v1';
+const TTL = 6 * 3600 * 1000;
 
 const clean = (s = '') => s.replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/gi, ' ').replace(/\s+/g, ' ').trim();
 
-async function jget(url, ms = 14000) {
+function cacheGet(k) {
+  try {
+    const raw = localStorage.getItem(CACHE);
+    if (!raw) return null;
+    const all = JSON.parse(raw);
+    const hit = all[k];
+    if (hit && Date.now() - hit.ts < TTL) return hit.v;
+  } catch (_) {}
+  return null;
+}
+function cacheSet(k, v) {
+  try {
+    const raw = localStorage.getItem(CACHE);
+    const all = raw ? JSON.parse(raw) : {};
+    all[k] = { ts: Date.now(), v };
+    const keys = Object.keys(all);
+    if (keys.length > 40) keys.slice(0, keys.length - 40).forEach(x => delete all[x]);
+    localStorage.setItem(CACHE, JSON.stringify(all));
+  } catch (_) {}
+}
+
+async function jget(url, ms = 12000) {
   const r = await fetch(url, { signal: T(ms), headers: { Accept: 'application/json' } });
-  if (!r.ok) throw new Error(`${r.status} ${url.slice(0, 60)}`);
+  if (!r.ok) throw new Error(String(r.status));
   return r.json();
 }
 
@@ -16,34 +41,40 @@ async function wikiSearch(lang, q, limit = 2) {
   const out = [];
   for (const h of hits) {
     try {
-      const s = await jget(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(h.title)}`);
+      const s = await jget(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(h.title)}`, 9000);
       if (s && s.extract && s.extract.length > 80) {
         out.push({
-          type: 'wiki', site: lang === 'ar' ? 'ويكيبيديا عربي' : 'Wikipedia (EN)',
-          lang, title: s.title, text: clean(s.extract),
+          type: 'wiki', site: lang === 'ar' ? 'ويكيبيديا عربي' : 'Wikipedia (EN)', lang,
+          title: s.title, text: clean(s.extract),
           url: (s.content_urls && s.content_urls.desktop && s.content_urls.desktop.page) || `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(h.title)}`,
           year: null, cites: null, journal: '',
         });
       }
-    } catch (_) { /* مصدر واحد فشل مش مشكلة */ }
+    } catch (_) {}
   }
   return out;
 }
 
+const REVIEW_RE = /review|meta-analysis|systematic|guideline|consensus|statement/i;
+
 async function europepmc(q) {
-  const u = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(q)}&format=json&pageSize=8&resultType=core&sort=CITED%20desc`;
-  const j = await jget(u);
+  const u = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(q)}&format=json&pageSize=10&resultType=core&sort=CITED%20desc&synonym=TRUE`;
+  const j = await jget(u, 14000);
   const list = (j && j.resultList && j.resultList.result) || [];
-  return list.map(r => ({
-    type: 'pmc', site: 'Europe PMC', lang: 'en',
-    title: clean(r.title || '').replace(/\.$/, ''),
-    text: clean(r.abstractText || ''),
-    url: r.doi ? `https://doi.org/${r.doi}` : (r.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${r.pmid}/` : `https://europepmc.org/article/${r.source}/${r.id}`),
-    year: r.pubYear ? Number(r.pubYear) : null,
-    cites: typeof r.citedByCount === 'number' ? r.citedByCount : null,
-    journal: clean(r.journalTitle || ''),
-    open: r.isOpenAccess === 'Y',
-  })).filter(x => x.title);
+  return list.map(r => {
+    const types = ((r.pubTypeList && r.pubTypeList.pubType) || []).join(' ');
+    return {
+      type: 'pmc', site: 'Europe PMC', lang: 'en',
+      title: clean(r.title || '').replace(/\.$/, ''),
+      text: clean(r.abstractText || ''),
+      url: r.doi ? `https://doi.org/${r.doi}` : (r.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${r.pmid}/` : `https://europepmc.org/article/${r.source}/${r.id}`),
+      year: r.pubYear ? Number(r.pubYear) : null,
+      cites: typeof r.citedByCount === 'number' ? r.citedByCount : null,
+      journal: clean(r.journalTitle || ''),
+      open: r.isOpenAccess === 'Y',
+      kind: REVIEW_RE.test(types + ' ' + (r.title || '')) ? 'review' : 'study',
+    };
+  }).filter(x => x.title);
 }
 
 function unInvert(inv) {
@@ -54,8 +85,8 @@ function unInvert(inv) {
 }
 
 async function openalex(q) {
-  const u = `https://api.openalex.org/works?search=${encodeURIComponent(q)}&per_page=8&sort=cited_by_count:desc&mailto=naseej@example.com`;
-  const j = await jget(u);
+  const u = `https://api.openalex.org/works?search=${encodeURIComponent(q)}&per_page=10&sort=cited_by_count:desc`;
+  const j = await jget(u, 14000);
   const list = (j && j.results) || [];
   return list.map(w => ({
     type: 'oa', site: 'OpenAlex', lang: 'en',
@@ -66,10 +97,11 @@ async function openalex(q) {
     cites: typeof w.cited_by_count === 'number' ? w.cited_by_count : null,
     journal: clean((w.primary_location && w.primary_location.source && w.primary_location.source.display_name) || ''),
     open: !!(w.open_access && w.open_access.is_oa),
+    kind: REVIEW_RE.test(w.title || '') || w.type === 'review' ? 'review' : 'study',
   })).filter(x => x.title && x.text);
 }
 
-const STOP = new Set(('the a an of and or in on for to with from by at as is are was were be been being this that these those it its their his her our your not no more most than then there here which who whom whose what when where why how can could should would may might will shall do does did done also such other into over under about after before between during through during vs versus using used use study studies results conclusion background methods objective aim aims patient patients case cases group groups year years new high low increase decrease effect effects associated association role review systematic meta analysis trial randomized random clinical human humans').split(/\s+/));
+const STOP = new Set(('the a an of and or in on for to with from by at as is are was were be been being this that these those it its their his her our your not no more most than then there here which who whom whose what when where why how can could should would may might will shall do does did done also such other into over under about after before between during through vs versus using used use study studies results conclusion background methods objective aim aims patient patients case cases group groups year years new high low increase decrease effect effects associated association role review systematic meta analysis trial randomized random clinical human humans').split(/\s+/));
 const STOP_AR = new Set('من في على إلى عن مع هذا هذه ذلك تلك التي الذي الذين ما لا لم لن هو هي هم أن إن كان كانت يكون تكون قد لقد ثم أو و أي كل بعض بين بعد قبل عند حتى إذا كما لكن أيضا حيث وهو وهي فيه فيها به بها له لها عليه عليها'.split(/\s+/));
 
 export function terms(s = '') {
@@ -88,16 +120,17 @@ export function rank(items, topic) {
     const rel = tt.size ? hit / tt.size : 0.4;
     const cit = it.cites ? Math.log10(1 + it.cites) / Math.log10(1 + maxC) : 0.25;
     const age = it.year ? Math.max(0, now - it.year) : 6;
-    const rec = Math.max(0, 1 - age / 14);
+    const rec = Math.max(0, 1 - age / 16);
     const kind = it.type === 'wiki' ? 0.55 : it.type === 'notes' ? 1 : 0.75;
-    const review = /review|meta-analysis|systematic|guideline/i.test(it.title) ? 0.12 : 0;
+    const review = it.kind === 'review' ? 0.1 : 0;
     it.score = 0.42 * rel + 0.26 * cit + 0.18 * rec + 0.14 * kind + review;
     it.why = [];
-    if (hit >= 2) it.why.push('بيتكلم عن نفس الكلمات');
+    if (hit >= 2) it.why.push('نفس كلمات الموضوع');
+    if (it.kind === 'review') it.why.push('مراجعة/دليل');
     if (it.cites && it.cites > 40) it.why.push(`${it.cites} اقتباس`);
     if (it.year && now - it.year <= 4) it.why.push('حديث');
-    if (it.type === 'wiki') it.why.push('مدخل سريع للفهم');
-    if (review) it.why.push('مراجعة/دليل');
+    if (it.type === 'wiki') it.why.push('مدخل سريع');
+    if (it.open) it.why.push('مفتوح الوصول');
     if (!it.why.length) it.why.push('مصدر مساعد');
   }
   return items.sort((a, b) => b.score - a.score);
@@ -106,15 +139,30 @@ export function rank(items, topic) {
 export async function gather(topic, opts = {}) {
   const depth = opts.depth || 'quick';
   const onSource = opts.onSource || (() => {});
-  const tasks = [
-    { name: 'ويكيبيديا عربي', run: () => wikiSearch('ar', topic, depth === 'deep' ? 3 : 2) },
-    { name: 'Wikipedia', run: () => wikiSearch('en', topic, depth === 'deep' ? 3 : 2) },
-    { name: 'Europe PMC', run: () => europepmc(topic) },
-    { name: 'OpenAlex', run: () => openalex(topic) },
-  ];
+  const en = toEnglishQuery(topic);
+  const arabic = hasArabic(topic);
+  const status = [];
+  const cacheKey = `${(en || topic).toLowerCase()}|${depth}`;
+  const cached = cacheGet(cacheKey);
+  if (cached) {
+    onSource({ name: 'كاش', n: cached.items.length });
+    return { ...cached, cached: true, queryUsed: en || topic };
+  }
+
+  const tasks = [];
+  if (arabic) tasks.push({ name: 'ويكيبيديا عربي', run: () => wikiSearch('ar', topic, depth === 'deep' ? 3 : 2) });
+  else tasks.push({ name: 'ويكيبيديا عربي', run: () => wikiSearch('ar', topic, 1) });
+  tasks.push({ name: 'Wikipedia', run: () => wikiSearch('en', en || topic, depth === 'deep' ? 3 : 2) });
+  if (en) {
+    tasks.push({ name: 'Europe PMC', run: () => europepmc(en) });
+    tasks.push({ name: 'OpenAlex', run: () => openalex(en) });
+  } else {
+    status.push({ name: 'Europe PMC', ok: false, note: 'محتاج كلمة إنجليزي' });
+    status.push({ name: 'OpenAlex', ok: false, note: 'محتاج كلمة إنجليزي' });
+  }
+
   const results = await Promise.allSettled(tasks.map(t => t.run()));
   let all = [];
-  const status = [];
   results.forEach((r, i) => {
     if (r.status === 'fulfilled' && r.value.length) {
       all = all.concat(r.value);
@@ -124,7 +172,7 @@ export async function gather(topic, opts = {}) {
       status.push({ name: tasks[i].name, ok: false, n: 0 });
     }
   });
-  // شيل التكرار بالـ DOI أو بالعنوان
+
   const seen = new Set();
   all = all.filter(x => {
     const k = (x.url || x.title || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]/g, '').slice(0, 60);
@@ -132,9 +180,11 @@ export async function gather(topic, opts = {}) {
     seen.add(k);
     return true;
   });
-  rank(all, topic);
+  rank(all, topic + ' ' + en);
   const cap = depth === 'deep' ? 14 : 8;
-  return { items: all.slice(0, cap), all: all.length, status };
+  const out = { items: all.slice(0, cap), all: all.length, status, queryUsed: en || topic, arabicOnly: !en };
+  if (out.items.length) cacheSet(cacheKey, { items: out.items, status: out.status, all: out.all });
+  return out;
 }
 
 export function pasteSource(title, text) {

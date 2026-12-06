@@ -49,6 +49,7 @@ export function home(ui) {
   const weak = (s.profile.weak || []).slice(0, 4);
   const d = daysTo(s.profile.examDate);
   const onboarded = !!(name || s.profile.year);
+  const nextDue = s.cards.filter(c => (c.due || 0) > Date.now()).sort((a, b) => a.due - b.due)[0];
 
   return `
   <header class="hero">
@@ -56,6 +57,13 @@ export function home(ui) {
     <h1>${name ? `أهلاً يا ${esc(name)}` : 'أهلاً بيك'}</h1>
     <p class="sub">${esc(coachLocal())}</p>
   </header>
+
+  ${store.needsBackup() ? `<div class="card tight" style="border-color:rgba(245,194,107,.35)">
+    <div class="between"><span class="small">مفيش نسخة احتياطية قريبة. الذاكرة على المتصفح بس.</span>
+    <button class="btn sm amber" data-act="export">نزّل نسخة</button></div></div>` : ''}
+  ${store.isIOS() && !(s.flags && s.flags.iosHint) ? `<div class="card tight">
+    <div class="between"><span class="small">على الآيفون: ثبّت نسيج من زر المشاركة ← «إضافة إلى الشاشة الرئيسية»، عشان سفاري ميمسحش البيانات.</span>
+    <button class="btn sm ghost" data-act="dismiss-ios">تمام</button></div></div>` : ''}
 
   ${!onboarded ? `
   <div class="card" style="border-color:rgba(245,194,107,.35)">
@@ -74,14 +82,18 @@ export function home(ui) {
       <div class="stat"><b>${s.cards.length}</b><span>بطاقة</span></div>
       <div class="stat"><b>${s.topics.length}</b><span>موضوع</span></div>
     </div>
-    <div class="week">${week.map(w => `<div class="day ${w.on ? 'on' : ''}"><i></i>${w.label}</div>`).join('')}</div>
+    <div class="week">${week.map(w => `<div class="day ${w.on ? 'on' : ''}" role="img" aria-label="${esc(w.label)}: ${w.on ? 'فيه مذاكرة' : 'مفيش'}"><i></i>${w.label}</div>`).join('')}</div>
     <button class="btn primary wide" style="margin-top:16px" data-act="${due ? 'start-review' : 'goto'}" data-route="study">
       ${due ? `راجع ${due} بطاقة` : 'ابدأ جلسة مذاكرة'}
     </button>
     ${due ? `<button class="btn ghost wide" style="margin-top:8px" data-act="goto" data-route="study">موضوع جديد بدل كده</button>` : ''}
   </div>
 
-  ${d !== null && d >= 0 ? `<div class="card tight"><div class="between"><span class="muted small">أقرب امتحان</span><b>${d === 0 ? 'النهارده' : 'فاضل ' + d + ' يوم'}</b></div></div>` : ''}
+  <div class="card tight">
+    <div class="between"><span class="muted small">المراجعة الجاية</span><b>${nextDue ? humanDue(nextDue.due) : 'لسه مفيش'}</b></div>
+    ${d !== null && d >= 0 ? `<div class="kv" style="margin-top:6px"><span class="muted small">أقرب امتحان</span><b>${d === 0 ? 'النهارده' : 'فاضل ' + d + ' يوم'}</b></div>` : ''}
+    <button class="btn ghost sm wide" style="margin-top:10px" data-act="ics">ضيف خطة المراجعة للتقويم</button>
+  </div>
 
   <div class="card">
     <h3>التوأم فاكر</h3>
@@ -118,6 +130,7 @@ export function study(ui) {
     <div class="row wrap" style="margin-top:10px">
       ${suggestions.map(x => `<button class="chip" data-act="suggest" data-topic="${esc(x)}">${esc(x)}</button>`).join('')}
     </div>
+    <button class="btn ghost sm" style="margin-top:10px" data-act="sample">مش عارف تبدأ؟ شوف مثال جاهز</button>
     <div class="field" style="margin-top:14px">
       <label>لغة الصياغة</label>
       <div class="row wrap">
@@ -141,8 +154,10 @@ export function study(ui) {
   ${(st.status || []).length ? `
   <div class="card tight">
     <div class="row wrap">
-      ${st.status.map(s => `<span class="chip ${s.ok ? 'mint' : 'ghost'}">${esc(s.name)}${s.ok ? ' · ' + s.n : ' · مفيش'}</span>`).join('')}
+      ${st.status.map(s => `<span class="chip ${s.ok ? 'mint' : 'ghost'}">${esc(s.name)}${s.ok ? ' · ' + s.n : ' · ' + esc(s.note || 'مفيش')}</span>`).join('')}
     </div>
+    ${st.queryUsed ? `<p class="small dim" style="margin-top:8px">بحثت في المصادر العلمية بـ: <b>${esc(st.queryUsed)}</b>${st.cached ? ' · من الكاش' : ''}</p>` : ''}
+    ${st.arabicOnly ? `<p class="small" style="color:var(--amber);margin-top:6px">مقدرتش أطلع مصطلح إنجليزي من الكلام العربي، فالمصادر العلمية اتخطت. اكتب المصطلح بالإنجليزي (مثال: acute inflammation) للمصادر الأكاديمية.</p>` : ''}
   </div>` : ''}
 
   ${items.length ? `
@@ -186,6 +201,10 @@ export function packView(ui) {
     <h1>${esc(ui.packTopic)}</h1>
     <p class="sub">${p.stats ? `${p.stats.sources} مصدر · ${p.cards.length} بطاقة · ${p.quiz.length} سؤال` : ''}</p>
   </header>
+
+  <div class="card tight" style="border-color:rgba(247,140,160,.3)">
+    <p class="small">للدراسة بس. مش مرجع إكلينيكي، ومش بديل عن المحاضرة أو قرار الطبيب.</p>
+  </div>
 
   <div class="card">
     <h3>الخلاصة في ٣٠ ثانية</h3>
@@ -329,7 +348,7 @@ export function twinView(ui) {
   const mem = s.memory.slice(0, 14);
   return `
   <header class="hero"><div class="kicker">التوأم</div><h1>${esc(t.name || 'نسيج')}</h1>
-    <p class="sub">الذاكرة هي الرابط بينك وبينه. كل حاجة هنا على جهازك، مفيش سيرفر بيقراها.</p></header>
+    <p class="sub">الذاكرة هي الرابط بينك وبينه. مفيش سيرفر بتاعنا بيقراها — ولو ضفت مفتاح، الصياغة بتحصل على جوجل مباشرة.</p></header>
 
   <div class="card">
     <h3>مين انت</h3>
@@ -354,10 +373,11 @@ export function twinView(ui) {
     <div class="field">
       <label for="t-key">مفتاح Gemini المجاني (اختياري)</label>
       <input id="t-key" type="password" value="${esc(t.apiKey)}" placeholder="AIza…" autocomplete="off">
-      <p class="small dim" style="margin-top:6px">بيتخزن على جهازك بس، ومش بيتبعت لأي حد. من <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">AI Studio</a> — الخطة المجانية كفاية.</p>
+      <p class="small dim" style="margin-top:6px">بيتخزن على جهازك بس. من <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">AI Studio</a> — الخطة المجانية كفاية. اعمل مفتاح مخصص لنسيج، ومتستخدمش مفتاحك الأساسي.</p>
     </div>
     <button class="btn wide" style="margin-top:10px" data-act="save-twin">احفظ إعدادات التوأم</button>
     <button class="btn ghost wide" style="margin-top:8px" data-act="test-key">${t.apiKey ? 'اختبر المفتاح' : 'اختبر من غير مفتاح'}</button>
+    ${t.apiKey ? `<button class="btn ghost sm wide danger" style="margin-top:8px" data-act="clear-key">امسح المفتاح من الجهاز</button>` : ''}
   </div>
 
   <div class="card">
@@ -378,8 +398,10 @@ export function twinView(ui) {
     <div class="row wrap" style="margin-top:12px">
       <button class="btn sm" data-act="export">نزّل نسخة</button>
       <button class="btn sm" data-act="import">استورد نسخة</button>
+      <button class="btn sm" data-act="ics">الخطة للتقويم</button>
       <button class="btn sm danger" data-act="reset">امسح كل حاجة</button>
     </div>
+    <p class="small dim" style="margin-top:10px">آخر نسخة: ${s.lastExportAt ? new Date(s.lastExportAt).toLocaleDateString('ar-EG') : 'لسه مفيش'}. خد نسخة كل أسبوع — المتصفح ممكن يمسح البيانات لوحده.</p>
     <input id="import-file" type="file" accept="application/json" hidden>
   </div>
 
@@ -420,7 +442,14 @@ export function aboutView() {
     <div class="kv"><span>نضارة / تصوير لحظي</span><span class="chip ghost">الجاي</span></div>
   </div>
 
-  <div class="card"><h3>الخصوصية</h3><p>مفيش حساب ومفيش سيرفر. البرنامج ملفات ثابتة على GitHub Pages، وكل بياناتك في متصفحك. المفتاح (لو ضفته) بيتخزن عندك بس وبيتكلم مع جوجل على طول.</p></div>
+  <div class="card"><h3>الخصوصية</h3><p>مفيش حساب ومفيش سيرفر بتاعنا: الموقع ملفات ثابتة على GitHub Pages، وكل بياناتك في متصفحك. المصادر بتتجاب من مواقعها مباشرة (ويكيبيديا، Europe PMC، OpenAlex). لو ضفت مفتاح Gemini، الصياغة بتبعت المصادر لجوجل، والمفتاح بيتخزن عندك بس.</p></div>
+
+  <div class="card"><h3>حدود لازم تعرفها</h3>
+    <p>· الصياغة الاستخراجية بتختار جمل من المصادر، فممكن تبقى جافة أو ناقصة ربط. وضع التوأم أحسن بس بيفضل محتاج مراجعة منك.</p>
+    <p>· المصادر عامة (مش سلايدات كليتك). الصق المحاضرة لو الامتحان على كلام الدكتور.</p>
+    <p>· البيانات محلية: مسح بيانات المتصفح = ضياع الذاكرة. نزّل نسخة.</p>
+    <p>· مفيش إشعارات push من غير سيرفر — التذكير عن طريق ملف التقويم.</p>
+  </div>
 
   <p class="small dim center" style="margin-top:18px">اتبنى في ليلة واحدة، واتعاد مراجعته ٥٠ مرة.</p>`;
 }

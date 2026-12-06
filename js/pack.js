@@ -4,9 +4,11 @@ import { terms } from './sources.js';
 const AR_STOP = new Set('هو هي هم ان أن إن كان كانت هذا هذه ذلك التي الذي من في على عن مع إلى الى أو او ثم قد لقد كما لكن بين بعد قبل عند حتى اذا إذا كل بعض غير حيث وهو وهي فيه فيها به بها له لها عليه عليها'.split(/\s+/));
 
 export function sentences(text = '') {
-  return text.replace(/\s+/g, ' ').split(/(?<=[.!?؟۔])\s+|\s*\|\s*/)
+  return String(text)
+    .replace(/\s+/g, ' ')
+    .split(/(?<=[.!?؟])\s+(?=[A-Z\u0600-\u06FF0-9])|\s*\|\s*/u)
     .map(s => s.trim())
-    .filter(s => s.length >= 45 && s.length <= 520);
+    .filter(s => s.length >= 50 && s.length <= 620);
 }
 
 function idfMap(all) {
@@ -28,12 +30,13 @@ function scoreSentence(s, topicSet, idf) {
     if (seen.has(t)) continue;
     seen.add(t);
     const w = idf.get(t) || 0.4;
-    if (topicSet.has(t)) score += w * 2.2;
-    else score += w * 0.35;
+    score += topicSet.has(t) ? w * 2.2 : w * 0.35;
   }
   score = score / Math.sqrt(1 + toks.length / 14);
-  if (/\b(is|are|means|causes|results in|leads to|يسبب|يعني|هو|هي|بيسبب)\b/.test(s)) score *= 1.12;
+  if (/\b(is|are|means|causes|results in|leads to)\b|يسبب|يعني|بيسبب|نتيجة/i.test(s)) score *= 1.12;
+  if (/\d+\s?%|\d+\s?(mg|ml|days?|hours?|سنين|سنة|أيام)/i.test(s)) score *= 1.06; // جملة فيها رقم = معلومة محددة
   if (/^\d+[.)]/.test(s)) score *= 0.9;
+  if ((s.match(/\(/g) || []).length > 3) score *= 0.9;
   return score;
 }
 
@@ -50,81 +53,71 @@ export function buildPack(topic, sources) {
   all.forEach(x => { x.score = scoreSentence(x.txt, topicSet, idf); });
   const ranked = [...all].sort((a, b) => b.score - a.score);
 
-  // خلاصة: أفضل ٤ جمل بترتيب ظهورها
+  // خلاصة: أهم ٤ جمل، ومحاولة إنها تيجي من أكتر من مصدر
   const briefPick = [];
-  const used = new Set();
+  const usedSrc = new Set();
   for (const x of ranked) {
     if (briefPick.length >= 4) break;
-    const key = x.txt.slice(0, 40);
-    if (used.has(key)) continue;
-    used.add(key);
+    if (briefPick.length < 3 && usedSrc.has(x.si) && ranked.length > 12) continue;
     briefPick.push(x);
+    usedSrc.add(x.si);
   }
   briefPick.sort((a, b) => a.si - b.si || a.oi - b.oi);
   const brief = briefPick.map(x => x.txt).join(' ');
 
-  // نقاط: أفضل ٧، كل واحدة منسوبة لمصدرها
   const points = [];
-  const seen = new Set();
+  const seenSig = new Set();
   for (const x of ranked) {
     if (points.length >= 7) break;
     const sig = terms(x.txt).slice(0, 6).join(' ');
-    if (seen.has(sig)) continue;
-    seen.add(sig);
+    if (seenSig.has(sig)) continue;
+    seenSig.add(sig);
     points.push({ text: trim(x.txt, 260), from: x.src.title, url: x.src.url, site: x.src.site });
   }
 
-  // بطاقات: تعريف + حشو فراغات
+  // بطاقات: تعريف + حشو فراغات (بنفضّل المصطلح الطبي الإنجليزي)
   const cards = [];
   const wiki = usable.find(s => s.type === 'wiki');
   if (wiki) {
     const first = sentences(wiki.text)[0] || wiki.text;
-    if (first.length > 50) {
-      const shortTitle = topic.replace(/\s+/g, ' ').trim();
-      cards.push({ q: `إيه أهم تعريف لـ «${shortTitle}»؟`, a: trim(first, 320) });
-    }
+    if (first.length > 50) cards.push({ q: `إيه أهم تعريف لـ «${topic.trim()}»؟`, a: trim(first, 320) });
   }
-  const cand = [];
   const tf = new Map();
-  for (const x of ranked.slice(0, 12)) for (const t of new Set(terms(x.txt))) tf.set(t, (tf.get(t) || 0) + 1);
-  for (const [t, n] of [...tf.entries()].sort((a, b) => b[1] - a[1])) {
-    if (t.length < 4 || AR_STOP.has(t) || /^\d+$/.test(t)) continue;
-    cand.push(t);
-    if (cand.length >= 24) break;
-  }
+  for (const x of ranked.slice(0, 14)) for (const t of new Set(terms(x.txt))) tf.set(t, (tf.get(t) || 0) + 1);
+  const isLatin = t => /^[A-Za-z][A-Za-z\-]+$/.test(t);
+  const cand = [...tf.entries()]
+    .filter(([t]) => t.length >= 4 && !AR_STOP.has(t) && !/^\d+$/.test(t))
+    .sort((a, b) => (isLatin(b[0]) - isLatin(a[0])) || (b[1] - a[1]))
+    .map(([t]) => t)
+    .slice(0, 26);
+
   const usedTerms = new Set();
   for (const x of ranked) {
-    if (cards.length >= 9) break;
+    if (cards.length >= 10) break;
+    if (x.txt.length < 70) continue;
     for (const t of cand) {
       if (usedTerms.has(t)) continue;
       const re = new RegExp(`(^|[^\\p{L}])(${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})(?=$|[^\\p{L}])`, 'iu');
       if (re.test(x.txt)) {
         usedTerms.add(t);
-        cards.push({
-          q: trim(x.txt.replace(re, (m, p1) => `${p1}______`), 300),
-          a: t,
-        });
+        cards.push({ q: trim(x.txt.replace(re, (m, p1) => `${p1}______`), 320), a: t });
         break;
       }
     }
   }
 
-  // كويز: ٥ أسئلة اختيار من متعدد من نفس البطاقات
   const quiz = [];
-  const pool = cand.filter(t => !/^\d+$/.test(t));
-  for (const c of cards.slice(0, 8)) {
+  for (const c of cards.slice(0, 10)) {
     if (quiz.length >= 5) break;
-    const blank = c.q.indexOf('______');
-    if (blank < 0) continue;
-    const distract = pool.filter(t => t !== c.a).sort(() => Math.random() - 0.5).slice(0, 3);
+    if (c.q.indexOf('______') < 0) continue;
+    const pool = cand.filter(t => t !== c.a && isLatin(t) === isLatin(c.a));
+    const distract = pool.sort(() => Math.random() - 0.5).slice(0, 3);
     if (distract.length < 3) continue;
-    const opts = [c.a, ...distract].sort(() => Math.random() - 0.5);
-    quiz.push({ q: c.q, options: opts, answer: c.a });
+    quiz.push({ q: c.q, options: [c.a, ...distract].sort(() => Math.random() - 0.5), answer: c.a });
   }
 
   return {
-    brief, points, cards, quiz,
-    mode: 'extractive',
+    brief, points, cards, quiz, mode: 'extractive',
     stats: { sources: usable.length, sentences: all.length, cards: cards.length, quiz: quiz.length },
     builtAt: Date.now(),
   };
