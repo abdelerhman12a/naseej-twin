@@ -110,30 +110,62 @@ export function terms(s = '') {
 }
 
 export function rank(items, topic) {
-  const tt = new Set(terms(topic));
+  const q = [...new Set(terms(topic))];
+  if (!items.length) return items;
+  // BM25 على العنوان (مكرر ٣ مرات) + الملخص — الصلة الأول، والاقتباسات مجرد ترجيح
+  const docs = items.map(it => {
+    const title = terms(it.title || '');
+    const body = terms((it.text || '').slice(0, 1200));
+    return { title, toks: [...title, ...title, ...title, ...body], len: title.length * 3 + body.length };
+  });
+  const N = items.length;
+  const avgdl = docs.reduce((a, d) => a + d.len, 0) / Math.max(1, N) || 1;
+  const df = new Map();
+  for (const d of docs) for (const t of new Set(d.toks)) df.set(t, (df.get(t) || 0) + 1);
+  const k1 = 1.2, b = 0.72;
+  const bm25 = (d) => {
+    const tf = new Map();
+    for (const t of d.toks) tf.set(t, (tf.get(t) || 0) + 1);
+    let sc = 0;
+    for (const t of q) {
+      const f = tf.get(t) || 0;
+      if (!f) continue;
+      const n = df.get(t) || 0;
+      const idf = Math.log(1 + (N - n + 0.5) / (n + 0.5));
+      sc += idf * (f * (k1 + 1)) / (f + k1 * (1 - b + b * d.len / avgdl));
+    }
+    // مكافأة لو العنوان فيه المصطلح نفسه
+    const titleHit = q.filter(t => d.title.includes(t)).length;
+    sc += titleHit * 0.9;
+    return sc;
+  };
+  const raw = docs.map(bm25);
+  const maxRaw = Math.max(...raw, 0.0001);
   const maxC = Math.max(1, ...items.map(i => i.cites || 0));
   const now = new Date().getFullYear();
-  for (const it of items) {
-    const toks = new Set(terms(it.title + ' ' + it.text.slice(0, 800)));
-    let hit = 0;
-    for (const t of tt) if (toks.has(t)) hit++;
-    const rel = tt.size ? hit / tt.size : 0.4;
-    const cit = it.cites ? Math.log10(1 + it.cites) / Math.log10(1 + maxC) : 0.25;
+  items.forEach((it, i) => {
+    const rel = raw[i] / maxRaw;
+    const cit = it.cites ? Math.log10(1 + it.cites) / Math.log10(1 + maxC) : 0.2;
     const age = it.year ? Math.max(0, now - it.year) : 6;
     const rec = Math.max(0, 1 - age / 16);
-    const kind = it.type === 'wiki' ? 0.55 : it.type === 'notes' ? 1 : 0.75;
-    const review = it.kind === 'review' ? 0.1 : 0;
-    it.score = 0.42 * rel + 0.26 * cit + 0.18 * rec + 0.14 * kind + review;
+    const kind = it.type === 'wiki' ? 0.6 : it.type === 'notes' ? 1 : 0.7;
+    const review = it.kind === 'review' ? 0.06 : 0;
+    it.score = 0.58 * rel + 0.16 * cit + 0.12 * rec + 0.14 * kind + review;
+    it.rel = rel;
     it.why = [];
-    if (hit >= 2) it.why.push('نفس كلمات الموضوع');
+    if (rel > 0.55) it.why.push('عن نفس الموضوع');
+    else if (rel > 0.25) it.why.push('قريب من الموضوع');
     if (it.kind === 'review') it.why.push('مراجعة/دليل');
     if (it.cites && it.cites > 40) it.why.push(`${it.cites} اقتباس`);
     if (it.year && now - it.year <= 4) it.why.push('حديث');
     if (it.type === 'wiki') it.why.push('مدخل سريع');
     if (it.open) it.why.push('مفتوح الوصول');
     if (!it.why.length) it.why.push('مصدر مساعد');
-  }
-  return items.sort((a, b) => b.score - a.score);
+  });
+  // لو فيه مصادر قريبة فعلاً، شيل البعيد خالص
+  const strong = items.filter(x => x.rel >= 0.2);
+  const pool = strong.length >= 3 ? strong : items;
+  return pool.sort((a, b) => b.score - a.score);
 }
 
 export async function gather(topic, opts = {}) {
