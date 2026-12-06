@@ -85,8 +85,8 @@ label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;font-wei
 .stat span{font-size:12px;color:var(--muted)}
 .week{display:flex;gap:6px;justify-content:space-between;margin-top:12px}
 .day{flex:1;text-align:center;font-size:11px;color:var(--dim)}
-.day i{display:block;height:26px;border-radius:8px;background:var(--surface2);border:1px solid var(--line);margin-bottom:4px}
-.day.on i{background:linear-gradient(180deg,var(--mint),#2fae7f);border-color:transparent}
+.day i{display:block;height:26px;border-radius:8px;background:#232b37;border:1px solid #2f3948;margin-bottom:4px}
+.day.on i{background:linear-gradient(180deg,var(--mint),#2fae7f);border-color:transparent;box-shadow:0 0 12px rgba(110,231,183,.25)}
 
 /* source list */
 .src{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg2)}
@@ -134,6 +134,7 @@ label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;font-wei
 .tabbar a.active{color:var(--mint);background:rgba(110,231,183,.08)}
 
 /* sheet + toast */
+.sheet[hidden]{display:none}
 .sheet{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55)}
 .sheet-inner{width:100%;max-width:620px;max-height:86dvh;overflow:auto;background:var(--bg2);border-top-left-radius:22px;border-top-right-radius:22px;border:1px solid var(--line);padding:20px 18px calc(24px + env(safe-area-inset-bottom))}
 .toast{position:fixed;left:50%;bottom:86px;transform:translate(-50%,20px);opacity:0;z-index:80;background:var(--surface2);border:1px solid var(--line);color:var(--text);padding:10px 16px;border-radius:12px;font-size:14px;transition:.2s ease;pointer-events:none;max-width:90vw;text-align:center}
