@@ -135,6 +135,7 @@ function grade(g) {
   if (r.i >= r.queue.length) {
     const mins = Math.max(1, Math.round((Date.now() - (r.start || Date.now())) / 60000));
     r.finished = true;
+    r.done = r.queue.length;
     store.addSession('review', mins, `${r.queue.length} بطاقة`);
     store.addMemory(`مراجعة ${r.queue.length} بطاقة — ${r.right} صح.`, 'review');
   }
