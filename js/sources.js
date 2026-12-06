@@ -1,5 +1,5 @@
 // جمع المصادر من واجهات مجانية ومفتوحة — مفيش مفتاح ولا حساب ولا فلوس.
-import { toEnglishQuery, hasArabic } from './glossary.js';
+import { toEnglishQuery, hasArabic } from './glossary.js?v=13';
 
 const T = (ms = 12000) => AbortSignal.timeout(ms);
 const CACHE = 'naseej.cache.v1';

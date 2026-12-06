@@ -1,9 +1,9 @@
 // الشبكة الأول (عشان التحديثات توصل)، والكاش بديل لما النت يقطع.
-const C = 'naseej-v5';
-const ASSETS = ['./', './index.html', './app.css', './manifest.webmanifest',
-  './js/app.js', './js/store.js', './js/sources.js', './js/pack.js', './js/twin.js',
-  './js/srs.js', './js/gym.js', './js/views.js', './js/glossary.js', './js/ics.js',
-  './js/sample.js', './icons/icon.svg'];
+const C = 'naseej-v6';
+const ASSETS = ['./', './index.html', './app.css?v=13', './manifest.webmanifest',
+  './js/app.js?v=13', './js/store.js?v=13', './js/sources.js?v=13', './js/pack.js?v=13', './js/twin.js?v=13',
+  './js/srs.js?v=13', './js/gym.js?v=13', './js/views.js?v=13', './js/glossary.js?v=13', './js/ics.js?v=13',
+  './js/sample.js?v=13', './icons/icon.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(ASSETS)).catch(() => {}).then(() => self.skipWaiting()));

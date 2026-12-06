@@ -1,6 +1,6 @@
-import { store } from './store.js';
-import { humanDue } from './srs.js';
-import { PLANS } from './gym.js';
+import { store } from './store.js?v=13';
+import { humanDue } from './srs.js?v=13';
+import { PLANS } from './gym.js?v=13';
 
 export const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

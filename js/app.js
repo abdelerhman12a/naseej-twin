@@ -1,12 +1,12 @@
-import { store } from './store.js';
-import { gather, pasteSource } from './sources.js';
-import { buildPack } from './pack.js';
-import * as twin from './twin.js';
-import { review } from './srs.js';
-import { PLANS, PUSH_LINES } from './gym.js';
-import { buildICS } from './ics.js';
-import { SAMPLE } from './sample.js';
-import { home, study, packView, cardsView, gymView, twinView, aboutView, esc } from './views.js';
+import { store } from './store.js?v=13';
+import { gather, pasteSource } from './sources.js?v=13';
+import { buildPack } from './pack.js?v=13';
+import * as twin from './twin.js?v=13';
+import { review } from './srs.js?v=13';
+import { PLANS, PUSH_LINES } from './gym.js?v=13';
+import { buildICS } from './ics.js?v=13';
+import { SAMPLE } from './sample.js?v=13';
+import { home, study, packView, cardsView, gymView, twinView, aboutView, esc } from './views.js?v=13';
 
 const TABS = [
   { r: 'home', label: 'الرئيسية', ico: '◎' },
