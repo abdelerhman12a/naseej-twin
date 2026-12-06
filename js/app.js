@@ -44,7 +44,18 @@ function route(r) {
   window.scrollTo({ top: 0 });
 }
 
+function ensureReview() {
+  if (ui.route !== 'cards') return;
+  const r = ui.review;
+  if (r.finished) return;
+  if (r.queue.length && r.i < r.queue.length) return;
+  const due = store.dueCards();
+  if (!due.length) return;
+  ui.review = { queue: due, i: 0, flipped: false, done: 0, right: 0, start: Date.now(), finished: false };
+}
+
 function render() {
+  ensureReview();
   const map = { home, study, cards: cardsView, gym: gymView, twin: twinView, about: aboutView };
   if (ui.route === 'pack') app.innerHTML = packView(ui);
   else app.innerHTML = (map[ui.route] || home)(ui);
@@ -55,7 +66,7 @@ function render() {
 function startReview() {
   const due = store.dueCards();
   const queue = due.length ? due : store.data.cards.slice().sort((a, b) => (a.due || 0) - (b.due || 0)).slice(0, 10);
-  ui.review = { queue, i: 0, flipped: false, done: 0, right: 0, start: Date.now() };
+  ui.review = { queue, i: 0, flipped: false, done: 0, right: 0, start: Date.now(), finished: false };
   route('cards');
 }
 
@@ -123,6 +134,7 @@ function grade(g) {
   r.i++; r.flipped = false;
   if (r.i >= r.queue.length) {
     const mins = Math.max(1, Math.round((Date.now() - (r.start || Date.now())) / 60000));
+    r.finished = true;
     store.addSession('review', mins, `${r.queue.length} بطاقة`);
     store.addMemory(`مراجعة ${r.queue.length} بطاقة — ${r.right} صح.`, 'review');
   }
