@@ -58,7 +58,8 @@ async function wikiSearch(lang, q, limit = 2) {
 const REVIEW_RE = /review|meta-analysis|systematic|guideline|consensus|statement/i;
 
 async function europepmc(q) {
-  const phrase = q.split(/\s+/).length <= 4 ? `TITLE:"${q}"` : q;
+  const parts = q.split(/\s+/).filter(Boolean);
+  const phrase = parts.length <= 4 ? '(' + parts.map(w => `TITLE:"${w}"`).join(' AND ') + ')' : q;
   const u = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(phrase)}&format=json&pageSize=12&resultType=core&synonym=TRUE`;
   const j = await jget(u, 14000);
   const list = (j && j.resultList && j.resultList.result) || [];
@@ -179,7 +180,7 @@ export async function gather(topic, opts = {}) {
   const en = toEnglishQuery(topic);
   const arabic = hasArabic(topic);
   const status = [];
-  const cacheKey = `${(en || topic).toLowerCase()}|${depth}|r8`;
+  const cacheKey = `${(en || topic).toLowerCase()}|${depth}|r9`;
   const cached = cacheGet(cacheKey);
   if (cached) {
     onSource({ name: 'كاش', n: cached.items.length });
